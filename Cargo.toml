@@ -1,7 +1,7 @@
 [package]
 name = "leaf-shield"
 description = "Research: a shielded pool with hash commitments, nullifiers and STARK spend proofs (no elliptic curves). Not deployed."
-version = "0.1.0"
+version = "0.1.1-research"
 edition = "2021"
 license = "MIT"
 authors = ["Everleaf <leaf@everleaf-app.xyz>"]

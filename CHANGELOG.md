@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.1.1-research (2026-12-07)
+
+Research, not deployed, not private (no zero-knowledge yet).
+
+- **Security level fixed.** The verifier now gates on proven security (Winterfell's list-decoding or
+  unique-decoding bound) of at least 100 bits, not on the conjectured figure. Proofs use 64 FRI queries (was 32):
+  111 proven bits (0.1.0 proofs: 63 proven bits; their quoted 111 bits were conjectured, and the conjectures were
+  disproved in 2025). `verify_bits` returns both figures. Proofs are about 77–88 KB (was 44–50 KB).
+- `docs/LEAKAGE.md`: what the current non-zero-knowledge proof reveals, column by column.
+- Bench prints proven and conjectured bits.
+
+## 0.1.0 (2026-12-07)
 
 First public version. Research, not deployed.
 
