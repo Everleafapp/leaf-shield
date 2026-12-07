@@ -10,11 +10,27 @@ use crate::air::{trace_len, TransactAir, TransactInputs, WIDTH};
 use crate::hash::{hex_of, parse_hex};
 use crate::prover::{build_trace, Hasher, TransactProver, Witness};
 
+/// The verifier refuses proofs below this many bits of *proven* security (Winterfell's
+/// list-decoding or unique-decoding bound, whichever is higher). The conjectured figure is not
+/// used: the proximity-gap conjectures it rests on were disproved in 2025 (ePrint 2025/2046,
+/// 2025/2010).
 pub const MIN_SECURITY_BITS: u32 = 100;
 
-/// 32 queries, blowup 8, 16 grinding bits, cubic extension: 111 bits conjectured.
+/// Number of FRI queries. 64 queries with blowup 8, 16 grinding bits and the cubic extension
+/// give 111 proven bits for the trace lengths used here (32 queries gave 63).
+pub const NUM_QUERIES: usize = 64;
+
 pub fn proof_options() -> ProofOptions {
-    ProofOptions::new(32, 8, 16, FieldExtension::Cubic, 8, 31, BatchingMethod::Linear, BatchingMethod::Linear)
+    ProofOptions::new(NUM_QUERIES, 8, 16, FieldExtension::Cubic, 8, 31, BatchingMethod::Linear, BatchingMethod::Linear)
+}
+
+/// Proven and conjectured security of a proof, in bits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecurityBits {
+    /// max(list-decoding bound, unique-decoding bound): the number the verifier gates on.
+    pub proven: u32,
+    /// Information only.
+    pub conjectured: u32,
 }
 
 /// The public part of a transaction. Its BLAKE3 hash (canonical JSON, keys sorted) is a public
@@ -137,9 +153,15 @@ pub fn prove_unchecked(w: &Witness, public: &mut TxPublic) -> Result<Transaction
     Ok(Transaction { public: public.clone(), proof_bytes: bytes.len(), proof: B64.encode(&bytes) })
 }
 
-/// Verifies the STARK of a transaction against its public part. Returns the conjectured
-/// security in bits. Pool rules (known root, unspent nullifiers, caps) are checked by the pool.
+/// Verifies the STARK of a transaction against its public part. Returns the proven security in
+/// bits (at least MIN_SECURITY_BITS). Pool rules (known root, unspent nullifiers, caps) are
+/// checked by the pool.
 pub fn verify(tx: &Transaction) -> Result<u32, String> {
+    verify_bits(tx).map(|b| b.proven)
+}
+
+/// Like `verify`, returning both the proven and the conjectured figure.
+pub fn verify_bits(tx: &Transaction) -> Result<SecurityBits, String> {
     let bytes = B64.decode(tx.proof.trim()).map_err(|_| "proof is not base64")?;
     let proof = Proof::from_bytes(&bytes).map_err(|e| format!("malformed proof: {e}"))?;
     let p = &tx.public;
@@ -152,9 +174,16 @@ pub fn verify(tx: &Transaction) -> Result<u32, String> {
     {
         return Err("proof shape does not match".into());
     }
-    let bits = proof.conjectured_security::<Hasher>().bits();
+    let ps = proof.proven_security::<Hasher>();
+    let bits = SecurityBits {
+        proven: ps.ldr_bits().max(ps.udr_bits()),
+        conjectured: proof.conjectured_security::<Hasher>().bits(),
+    };
+    if bits.proven < MIN_SECURITY_BITS {
+        return Err(format!("proof has {} bits of proven security, below {MIN_SECURITY_BITS}", bits.proven));
+    }
     let pi = p.inputs()?;
-    let min = AcceptableOptions::MinConjecturedSecurity(MIN_SECURITY_BITS);
+    let min = AcceptableOptions::MinProvenSecurity(MIN_SECURITY_BITS);
     winter_verifier::verify::<TransactAir, Hasher, DefaultRandomCoin<Hasher>, MerkleTree<Hasher>>(proof, pi, &min)
         .map_err(|e| format!("STARK verification failed: {e}"))?;
     Ok(bits)
