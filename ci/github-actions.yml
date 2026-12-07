@@ -1,0 +1,21 @@
+# Copy to .github/workflows/ci.yml to enable.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: cargo test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tests (constraint coverage, cheating provers, pool)
+        run: cargo test --release
+      - name: Benchmark runs
+        run: cargo run --release --example bench
