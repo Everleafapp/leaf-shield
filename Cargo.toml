@@ -1,0 +1,40 @@
+[package]
+name = "leaf-shield"
+description = "Research: a shielded pool with hash commitments, nullifiers and STARK spend proofs (no elliptic curves). Not deployed."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Everleaf <leaf@everleaf-app.xyz>"]
+repository = "https://github.com/Everleafapp/leaf-shield"
+publish = false
+
+[features]
+default = ["concurrent"]
+concurrent = ["winter-prover/concurrent"]
+
+[dependencies]
+winter-air = { version = "=0.13.1" }
+winter-crypto = { version = "=0.13.1" }
+winter-math = { version = "=0.13.1" }
+winter-utils = { version = "=0.13.1" }
+winter-verifier = { version = "=0.13.1" }
+winter-prover = { version = "=0.13.1" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hex = "0.4"
+base64 = "0.22"
+blake3 = "1.8"
+
+# Winterfell's debug build insists that every constraint has exactly the declared degree,
+# which is not true for flag-gated constraints. Declared degrees are upper bounds.
+[profile.dev.package.winter-prover]
+debug-assertions = false
+opt-level = 3
+[profile.dev.package."*"]
+opt-level = 3
+[profile.test]
+opt-level = 1
+
+[profile.release]
+lto = true
+codegen-units = 1
