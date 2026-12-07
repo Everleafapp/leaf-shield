@@ -43,7 +43,7 @@ The design in detail: [DESIGN.md](DESIGN.md). How it could run on Starknet: [ONC
 |---|---|
 | Public | deposits (who, how much, label), withdrawals (recipient, amount), the label in a ragequit, every nullifier and output commitment, which roots were used |
 | Hidden by hashing | note owners, values, randomness, which note a nullifier belongs to, the link between inputs and outputs |
-| **Not hidden** | **whatever the STARK leaks.** Winterfell opens the trace's low-degree extension at 32 query points and two out-of-domain points; each opening is a linear combination of a whole trace column (keys, values, positions, path bits). That is not zero-knowledge, and for a privacy pool it is the gap that matters most. |
+| **Not hidden** | **whatever the STARK leaks.** Winterfell opens the trace's low-degree extension at 64 query points and two out-of-domain points; each opening is a fixed linear combination of a whole trace column (keys, values, positions, path bits), and several columns hold so few distinct values that they can likely be solved for. That is not zero-knowledge, and for a privacy pool it is the gap that matters most. Details: [docs/LEAKAGE.md](docs/LEAKAGE.md). |
 
 Closing that gap needs trace randomisation and a masked composition polynomial (or a prover with a ZK mode).
 Until then this repository shows that the statements are right and the pool rules work; it does not give
@@ -51,17 +51,21 @@ privacy.
 
 ## Measured
 
-`cargo run --release --example bench`, Intel Core i9-9980HK (8 cores), 2026-12-07, 2 inputs + 2 outputs, 111 bits
-conjectured security (32 queries, blowup 8, 16 grinding bits, cubic extension):
+`cargo run --release --example bench`, Intel Core i9-9980HK (8 cores), 2026-12-07, 2 inputs + 2 outputs, 64 FRI
+queries, blowup 8, 16 grinding bits, cubic extension. The verifier gates on **proven** security (at least 100 bits):
 
-| note tree depth | association set depth | trace | prove (median of 5) | verify (median of 20) | proof bytes |
-|---|---|---|---|---|---|
-| 16 | 16 | 36×512 | 35 ms | 1.37 ms | 44,146 |
-| 20 | 20 | 36×1,024 | 44 ms | 5.55 ms | 47,865 |
-| 32 | 20 | 36×1,024 | 38 ms | 5.50 ms | 49,304 |
-| 32 | 32 | 36×1,024 | 39 ms | 5.80 ms | 47,187 |
+| note tree depth | association set depth | trace | proven bits | conjectured bits | prove (median of 5) | verify (median of 20) | proof bytes |
+|---|---|---|---|---|---|---|---|
+| 16 | 16 | 36×512 | 111 | 128 | 251 ms | 6.07 ms | 76,589 |
+| 20 | 20 | 36×1,024 | 111 | 128 | 431 ms | 34.36 ms | 87,911 |
+| 32 | 20 | 36×1,024 | 111 | 128 | 282 ms | 28.89 ms | 85,720 |
+| 32 | 32 | 36×1,024 | 111 | 128 | 166 ms | 27.29 ms | 86,468 |
 
-Proof sizes are ~45–50 KB. For comparison, a Groth16 proof is about 200 bytes, but rests on pairings.
+Version 0.1.0 used 32 queries: the same bench on the same day gave 63 proven bits (111 conjectured) and 44,946 to
+49,690-byte proofs. The 0.1.0 README quoted only the conjectured 111 bits; the conjectures behind that figure were
+disproved in 2025 (see DESIGN.md). **The times above were taken while the machine was busy with other builds**, so
+they are upper bounds; the 0.1.0 times on an idle machine were 35–44 ms to prove and 1.4–5.8 ms to verify. Proofs
+are ~77–88 KB. For comparison, a Groth16 proof is about 200 bytes, but rests on pairings.
 
 ## Use
 

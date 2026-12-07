@@ -81,8 +81,12 @@ Constraints (36 columns, 62 transition constraints, 3 boundary assertions):
 `src/prover.rs` tests evaluate the constraints directly: the honest trace satisfies all of them, and changing any
 single constrained cell breaks one.
 
-Proof parameters: 32 FRI queries, blowup 8, 16 grinding bits, cubic extension, BLAKE3 for the proof's own Merkle
-commitments: 111 bits conjectured security; the verifier rejects anything below 100.
+Proof parameters: 64 FRI queries, blowup 8, 16 grinding bits, cubic extension, BLAKE3 for the proof's own Merkle
+commitments. The verifier gates on **proven** security (Winterfell's list-decoding or unique-decoding bound,
+whichever is higher) and rejects anything below 100 bits; these parameters give the figures in the README table.
+Version 0.1.0 used 32 queries and quoted 111 bits of *conjectured* security, which rests on FRI proximity-gap
+conjectures that were disproved in 2025 (ePrint 2025/2046, Crites and Stewart; ePrint 2025/2010, Diamond and Gruen);
+its proven security was 63 bits (measured with the bench on 2026-12-07).
 
 ## Statement binding
 
