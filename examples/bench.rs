@@ -10,8 +10,8 @@ use leaf_shield::tree::MerkleTree;
 use leaf_shield::wallet::dummy_input;
 
 fn main() {
-    println!("| note tree depth | association set depth | trace | prove (median of 5) | verify (median of 20) | proof bytes |");
-    println!("|---|---|---|---|---|---|");
+    println!("| note tree depth | association set depth | trace | proven bits | conjectured bits | prove (median of 5) | verify (median of 20) | proof bytes |");
+    println!("|---|---|---|---|---|---|---|---|");
     for (d, a) in [(16usize, 16usize), (20, 20), (32, 20), (32, 32)] {
         let sk = SpendingKey::from_seed(b"bench");
         let owner = sk.parts().owner;
@@ -66,12 +66,15 @@ fn main() {
             assert!(verify(&tx).unwrap() >= 100);
             vt.push(s.elapsed().as_secs_f64());
         }
+        let bits = leaf_shield::proof::verify_bits(&tx).unwrap();
         pt.sort_by(|x, y| x.partial_cmp(y).unwrap());
         vt.sort_by(|x, y| x.partial_cmp(y).unwrap());
         let n = leaf_shield::air::trace_len(d, a);
         println!(
-            "| {d} | {a} | {}x{n} | {:.0} ms | {:.2} ms | {} |",
+            "| {d} | {a} | {}x{n} | {} | {} | {:.0} ms | {:.2} ms | {} |",
             leaf_shield::air::WIDTH,
+            bits.proven,
+            bits.conjectured,
             pt[2] * 1e3,
             vt[10] * 1e3,
             tx.proof_bytes

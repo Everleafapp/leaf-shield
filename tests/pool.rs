@@ -2,7 +2,7 @@
 
 use leaf_shield::hash::{hex_of, Note, NoteOpening, SpendingKey};
 use leaf_shield::pool::{AssociationSet, Pool, PoolConfig, DAY};
-use leaf_shield::proof::{prove, prove_unchecked, verify, Transaction};
+use leaf_shield::proof::{prove, prove_unchecked, verify, verify_bits, Transaction, MIN_SECURITY_BITS};
 use leaf_shield::prover::Witness;
 use leaf_shield::wallet::{dummy_input, public_for, real_input};
 
@@ -264,4 +264,15 @@ fn wrong_position_in_nullifier_fails() {
     let w = world();
     let tx = cheat(&w, |x| x.inputs[0].position = 5);
     assert!(verify(&tx).is_err());
+}
+
+#[test]
+fn proofs_gate_on_proven_security() {
+    let w = world();
+    let (tx, _, _) = alice_spends(&w, 150 * USD, 50 * USD, "0xalice");
+    let b = verify_bits(&tx).unwrap();
+    assert!(b.proven >= MIN_SECURITY_BITS, "proven {}", b.proven);
+    assert_eq!(verify(&tx).unwrap(), b.proven);
+    // the conjectured figure is higher and is not what the verifier reports
+    assert!(b.conjectured >= b.proven);
 }
