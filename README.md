@@ -67,6 +67,17 @@ disproved in 2025 (see DESIGN.md). **The times above were taken while the machin
 they are upper bounds; the 0.1.0 times on an idle machine were 35–44 ms to prove and 1.4–5.8 ms to verify. Proofs
 are ~77–88 KB. For comparison, a Groth16 proof is about 200 bytes, but rests on pairings.
 
+## Cairo / S-two prototype
+
+[`research/cairo-spend`](research/cairo-spend) is the same spend statement as a Cairo program (Poseidon notes,
+Merkle membership, nullifiers, range checks, value balance, association set or ragequit), with 18 tests covering
+the cheat cases above, proven with S-two through `scarb prove`. Measured on 2026-12-08 on the same laptop (busy, so
+upper bounds): 7,953 Cairo steps, 22–27 s and about 16 GB to prove, a 13.5 MB JSON proof (2.0 MB gzipped), 0.11 s
+to verify. **It is not zero-knowledge either**: stwo-cairo describes its protocol as not zero-knowledge by default,
+we found no masking code and no prover randomness (proofs are byte-identical across runs). The witness does not
+appear in the proof's public memory, but the proof's openings are unmasked. Details, sources and what was not
+measured: [research/cairo-spend/README.md](research/cairo-spend/README.md) and [runs/](runs).
+
 ## Use
 
 ```sh
@@ -119,6 +130,8 @@ src/pool.rs      reference pool state machine, association sets, audit
 src/wallet.rs    helpers to build transactions
 tests/           end-to-end and cheating-prover tests
 examples/        benchmark
+research/cairo-spend/  the spend statement in Cairo, proven with S-two (research)
+runs/            recorded measurement runs
 ci/              CI workflow (copy to .github/workflows/ to enable)
 ```
 

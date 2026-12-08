@@ -1,7 +1,8 @@
 # On-chain design (not built)
 
 Research. No contract in this repository is deployed. We looked at shipping a Cairo pool on a Starknet devnet in
-this first version and decided against it, for the reasons below; this page records the design instead.
+this first version and decided against it, for the reasons below; this page records the design instead. The spend
+program itself now exists as a measured prototype (below); the pool contract and the verifier do not.
 
 ## Why there is no Cairo contract yet
 
@@ -37,16 +38,32 @@ Rewrite the statement in Cairo and prove it with S-two, so that Starknet's own v
 
 ## Measured so far
 
-The Everleafapp/stark-reserves RESEARCH.md prototype (a 256-leaf Poseidon Merkle tree with range checks and a sum,
-in Cairo) runs in 71,125 Cairo steps and proves with `scarb prove` (S-two) in 18 s wall time and 16 GB of memory on
-an 8-core 2019 laptop, with a 13 MB JSON proof. A spend is a few dozen Poseidon hashes and should be much smaller;
-that has not been measured.
+The spend program now exists: [`research/cairo-spend`](research/cairo-spend), the checks above with
+`[root, asp_root, nf_0, nf_1, cm_0, cm_1, pub_out, mode, label_pub, statement_hash]` as the program output and 18
+tests for the cheat cases. One spend with a depth-20 note tree and a depth-20 association set, Scarb 2.22.0, Intel
+Core i9-9980HK, 2026-12-08 (machine busy; upper bounds):
+
+| | |
+|---|---|
+| execution | 7,953 Cairo steps (148 Poseidon, 503 range-check builtin calls) |
+| `scarb prove` (S-two) | 22–27 s wall, about 16 GB peak memory |
+| proof | 13.5 MB JSON (2.0 MB gzipped) |
+| `scarb verify` | 0.11 s |
+
+For comparison, the stark-reserves card-float prototype (71,125 steps) took 18.3 s and 16 GB on the same machine:
+proving cost here is mostly the fixed overhead of the Cairo VM, not the statement. Log:
+[runs/2026-12-08-cairo-spend-s-two.md](runs/2026-12-08-cairo-spend-s-two.md).
 
 ## Open questions
 
 * On-chain verification cost of an S-two proof on Starknet, and whether a recursive wrapping step is needed.
-* Whether the S-two prover as shipped hides the witness (zero-knowledge). Without it, the Cairo route has the same
-  privacy gap as the Winterfell one.
+* ~~Whether the S-two prover as shipped hides the witness.~~ Checked 2026-12-08: it does not. stwo-cairo's README
+  says the protocol is not zero-knowledge by default, there is no masking code at the commits Scarb 2.22.0 bundles,
+  and proofs are deterministic. The witness is not in the proof's public memory, but the openings are unmasked.
+  The Cairo route has the same privacy gap as the Winterfell one
+  ([research/cairo-spend/README.md](research/cairo-spend/README.md)).
+* Security level: stwo-cairo's defaults target 96 bits of *conjectured* soundness (its README); the proven bound for
+  those settings, and the parameters needed for 100 proven bits, are not worked out yet.
 * Proving time on a phone for the wallet.
 * EVM: a pool on EVM chains would need a STARK verifier contract (hundreds of thousands to millions of gas for
   FRI-based proofs, to be measured) or a wrapped proof.

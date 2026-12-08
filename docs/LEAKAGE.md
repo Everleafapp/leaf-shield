@@ -61,6 +61,15 @@ zero-knowledge argument, no part of the witness can be assumed hidden.
 
 A zero-knowledge STARK: random rows appended to the trace (or random columns) so every opened value is masked, a
 randomised composition polynomial, and an argument (ideally reviewed) that the opened values are distributed
-independently of the witness. Options are a Winterfell fork with those changes, a prover that ships a hiding
-mode, or the Cairo and S-two route in ONCHAIN.md. Until one of those is done and reviewed, the README's status stays
-"Research: not private".
+independently of the witness. Options are a Winterfell fork with those changes, a prover that ships a hiding mode,
+or the Cairo and S-two route in ONCHAIN.md (which has no hiding mode today, see below). Until one of those is done
+and reviewed, the README's status stays "Research: not private".
+
+## The Cairo / S-two route (checked 2026-12-08)
+
+The Cairo version of the spend in [research/cairo-spend](../research/cairo-spend), proven with S-two through
+`scarb prove` (Scarb 2.22.0), is not zero-knowledge either: stwo-cairo describes its protocol as not
+zero-knowledge by default, we found no trace masking in stwo or stwo-cairo at the commits Scarb bundles, and three
+proofs of the same spend were byte-identical (no prover randomness). The private inputs are not in the proof's
+public memory, but the openings are evaluations of unmasked trace polynomials, as above. We have not attempted to
+recover witness values from an S-two proof; the short version at the top of this page applies to it too.
