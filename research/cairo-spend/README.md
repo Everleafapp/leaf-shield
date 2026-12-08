@@ -38,11 +38,14 @@ Scarb 2.22.0 and python3.
 ```sh
 scarb test                       # 18 tests: an honest spend and the cheat cases
 python3 gen-args.py 7 > args.json
-scarb execute --executable-name spend --arguments-file args.json --print-program-output --print-resource-usage
 scarb prove --execute --executable-name spend --arguments-file args.json
 scarb verify --proof-file target/execute/cairo_spend/execution1/proof/proof.json
+scarb execute --executable-name spend --arguments-file args.json --print-program-output --print-resource-usage
 ./measure.sh                     # all of the above, timed, as recorded in ../../runs/
 ```
+
+Each `scarb execute` or `scarb prove --execute` writes to the next free `target/execute/cairo_spend/executionN`
+folder, so the proof path above holds for a clean `target/` (`measure.sh` clears it before every run).
 
 `gen-args.py` runs the `fixture` executable (`src/fixture.cairo`), which builds a consistent sample spend from a
 seed (two real notes that are siblings in the tree, a label in the association set) and serialises it. The values
