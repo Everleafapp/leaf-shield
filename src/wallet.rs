@@ -41,6 +41,7 @@ pub fn real_input(pool: &Pool, sk: SpendingKey, note: Note) -> Result<InputWitne
 }
 
 /// Public part with the pool's current root; nullifiers and commitments are filled by `prove`.
+#[allow(clippy::too_many_arguments)] // one argument per public field of the transaction
 pub fn public_for(
     pool: &Pool,
     asp_root: &crate::hash::Digest,
