@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "leaf-shield"
-version = "0.1.1-research"
+version = "0.1.2-research"
 dependencies = [
  "base64",
  "blake3",

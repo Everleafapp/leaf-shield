@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2-research (2026-12-08)
+
+Research, not deployed, not private (no zero-knowledge, in either prover).
+
+- `research/cairo-spend`: the spend statement as a Cairo executable (Poseidon note commitments, depth-20 Merkle
+  membership, nullifiers, 49-bit range checks, value balance, association set or ragequit, statement hash), with a
+  fixture generator and 18 `cairo-test` tests for the honest spend and the cheat cases.
+- Proven with S-two via `scarb prove` (Scarb 2.22.0) and measured: 7,953 steps, 22–27 s and about 16 GB to prove,
+  13.5 MB JSON proof, 0.11 s to verify, on a busy 8-core laptop (`runs/2026-12-08-cairo-spend-s-two.md`).
+- The zero-knowledge question for S-two, answered with sources and checks: not zero-knowledge (project README, no
+  masking code at the bundled commits, deterministic proofs); the witness is not in the proof's public memory
+  (`check-public-memory.py`). ONCHAIN.md and the README updated.
+
 ## 0.1.1-research (2026-12-07)
 
 Research, not deployed, not private (no zero-knowledge yet).
