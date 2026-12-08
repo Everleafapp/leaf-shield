@@ -2,7 +2,9 @@
 
 use leaf_shield::hash::{hex_of, Note, NoteOpening, SpendingKey};
 use leaf_shield::pool::{AssociationSet, Pool, PoolConfig, DAY};
-use leaf_shield::proof::{prove, prove_unchecked, verify, verify_bits, Transaction, MIN_SECURITY_BITS};
+use leaf_shield::proof::{
+    prove, prove_unchecked, verify, verify_bits, Transaction, MIN_SECURITY_BITS,
+};
 use leaf_shield::prover::Witness;
 use leaf_shield::wallet::{dummy_input, public_for, real_input};
 
@@ -22,19 +24,37 @@ fn world() -> World {
     let mut pool = Pool::new(PoolConfig::research("reference"));
     let alice = SpendingKey::from_seed(b"alice");
     let bob = SpendingKey::from_seed(b"bob");
-    let d = pool.deposit("0xalice", alice.parts().owner, [101, 102], 400 * USD, NOW).unwrap();
-    let alice_note = Note { owner: alice.parts().owner, value: 400 * USD, label: d.label, rho: [101, 102] };
+    let d = pool
+        .deposit("0xalice", alice.parts().owner, [101, 102], 400 * USD, NOW)
+        .unwrap();
+    let alice_note = Note {
+        owner: alice.parts().owner,
+        value: 400 * USD,
+        label: d.label,
+        rho: [101, 102],
+    };
     let mut asp = AssociationSet::new(20);
     asp.approve(d.label).unwrap();
     pool.publish_asp_root("asp-operator", asp.root()).unwrap();
-    World { pool, asp, alice, bob, alice_note }
+    World {
+        pool,
+        asp,
+        alice,
+        bob,
+        alice_note,
+    }
 }
 
 /// Alice sends `to_bob` to Bob inside the pool and withdraws `out` to her own account.
 fn alice_spends(w: &World, to_bob: u64, out: u64, recipient: &str) -> (Transaction, Note, Note) {
     let label = w.alice_note.label;
     let (asp_pos, asp_path) = w.asp.proof(label).unwrap();
-    let bob_note = Note { owner: w.bob.parts().owner, value: to_bob, label, rho: [201, 202] };
+    let bob_note = Note {
+        owner: w.bob.parts().owner,
+        value: to_bob,
+        label,
+        rho: [201, 202],
+    };
     let change = Note {
         owner: w.alice.parts().owner,
         value: w.alice_note.value - to_bob - out,
@@ -64,16 +84,33 @@ fn deposit_transfer_withdraw_and_no_double_spend() {
     assert_eq!(r.paid, vec![("0xalice".to_string(), 50 * USD)]);
     assert_eq!(w.pool.held, 350 * USD);
     // the same transaction again: nullifier already spent
-    assert!(w.pool.transact(&tx, "0xalice", NOW + 61).unwrap_err().contains("spent"));
+    assert!(w
+        .pool
+        .transact(&tx, "0xalice", NOW + 61)
+        .unwrap_err()
+        .contains("spent"));
 
     // Bob spends his note: withdraws all 150 to his account, two outputs of 0
     let label = bob_note.label;
     let (ap, apath) = w.asp.proof(label).unwrap();
     let wit = Witness {
-        inputs: [real_input(&w.pool, w.bob, bob_note).unwrap(), dummy_input(20, [401, 402], label)],
+        inputs: [
+            real_input(&w.pool, w.bob, bob_note).unwrap(),
+            dummy_input(20, [401, 402], label),
+        ],
         outputs: [
-            Note { owner: w.bob.parts().owner, value: 0, label, rho: [403, 404] },
-            Note { owner: w.bob.parts().owner, value: 0, label, rho: [405, 406] },
+            Note {
+                owner: w.bob.parts().owner,
+                value: 0,
+                label,
+                rho: [403, 404],
+            },
+            Note {
+                owner: w.bob.parts().owner,
+                value: 0,
+                label,
+                rho: [405, 406],
+            },
         ],
         label,
         asp_position: ap,
@@ -91,10 +128,18 @@ fn deposit_transfer_withdraw_and_no_double_spend() {
 fn deposit_caps() {
     let mut w = world();
     let o = w.alice.parts().owner;
-    assert!(w.pool.deposit("0xc", o, [1, 2], 501 * USD, NOW).unwrap_err().contains("per-deposit"));
+    assert!(w
+        .pool
+        .deposit("0xc", o, [1, 2], 501 * USD, NOW)
+        .unwrap_err()
+        .contains("per-deposit"));
     w.pool.deposit("0xc", o, [1, 3], 500 * USD, NOW).unwrap();
     w.pool.deposit("0xc", o, [1, 4], 500 * USD, NOW).unwrap();
-    assert!(w.pool.deposit("0xc", o, [1, 5], 1, NOW).unwrap_err().contains("per-day"));
+    assert!(w
+        .pool
+        .deposit("0xc", o, [1, 5], 1, NOW)
+        .unwrap_err()
+        .contains("per-day"));
     w.pool.deposit("0xc", o, [1, 6], 1, NOW + DAY).unwrap(); // next UTC day
 }
 
@@ -103,14 +148,26 @@ fn withdrawal_rules_relayer_and_daily_cap() {
     let mut w = world();
     // without a relayer only the recipient may send a withdrawal
     let (tx, _, _) = alice_spends(&w, 0, 10 * USD, "0xalice");
-    assert!(w.pool.transact(&tx, "0xsomeone", NOW).unwrap_err().contains("recipient sends"));
+    assert!(w
+        .pool
+        .transact(&tx, "0xsomeone", NOW)
+        .unwrap_err()
+        .contains("recipient sends"));
     // a stranger cannot redirect the withdrawal: the recipient is bound into the proof
     let mut stolen = tx.clone();
     stolen.public.recipient = "0xthief".into();
-    assert!(w.pool.transact(&stolen, "0xthief", NOW).unwrap_err().contains("STARK"));
+    assert!(w
+        .pool
+        .transact(&stolen, "0xthief", NOW)
+        .unwrap_err()
+        .contains("STARK"));
     // the pool's daily outflow cap
     w.pool.cfg.max_withdraw_per_day = 5 * USD;
-    assert!(w.pool.transact(&tx, "0xalice", NOW).unwrap_err().contains("daily"));
+    assert!(w
+        .pool
+        .transact(&tx, "0xalice", NOW)
+        .unwrap_err()
+        .contains("daily"));
     w.pool.cfg.max_withdraw_per_day = 5_000 * USD;
     w.pool.transact(&tx, "0xalice", NOW).unwrap();
 }
@@ -120,14 +177,29 @@ fn removed_label_can_only_ragequit_to_the_depositor() {
     let mut w = world();
     // the provider drops Alice's deposit from the association set
     w.asp.remove(w.alice_note.label).unwrap();
-    w.pool.publish_asp_root("asp-operator", w.asp.root()).unwrap();
+    w.pool
+        .publish_asp_root("asp-operator", w.asp.root())
+        .unwrap();
     assert!(w.asp.proof(w.alice_note.label).is_none());
     let label = w.alice_note.label;
     let wit = Witness {
-        inputs: [real_input(&w.pool, w.alice, w.alice_note).unwrap(), dummy_input(20, [7, 8], label)],
+        inputs: [
+            real_input(&w.pool, w.alice, w.alice_note).unwrap(),
+            dummy_input(20, [7, 8], label),
+        ],
         outputs: [
-            Note { owner: w.alice.parts().owner, value: 0, label, rho: [9, 10] },
-            Note { owner: w.alice.parts().owner, value: 0, label, rho: [11, 12] },
+            Note {
+                owner: w.alice.parts().owner,
+                value: 0,
+                label,
+                rho: [9, 10],
+            },
+            Note {
+                owner: w.alice.parts().owner,
+                value: 0,
+                label,
+                rho: [11, 12],
+            },
         ],
         label,
         asp_position: 0,
@@ -137,11 +209,33 @@ fn removed_label_can_only_ragequit_to_the_depositor() {
     let public = public_for(&w.pool, &w.asp.root(), 0, 0, 400 * USD, "0xalice", None, 0);
     assert!(prove(&wit, public).is_err());
     // ragequit to someone else is refused by the pool
-    let public = public_for(&w.pool, &w.asp.root(), 1, label, 400 * USD, "0xother", None, 0);
+    let public = public_for(
+        &w.pool,
+        &w.asp.root(),
+        1,
+        label,
+        400 * USD,
+        "0xother",
+        None,
+        0,
+    );
     let tx = prove(&wit, public).unwrap();
-    assert!(w.pool.transact(&tx, "0xother", NOW).unwrap_err().contains("original depositor"));
+    assert!(w
+        .pool
+        .transact(&tx, "0xother", NOW)
+        .unwrap_err()
+        .contains("original depositor"));
     // ragequit to the depositor works
-    let public = public_for(&w.pool, &w.asp.root(), 1, label, 400 * USD, "0xalice", None, 0);
+    let public = public_for(
+        &w.pool,
+        &w.asp.root(),
+        1,
+        label,
+        400 * USD,
+        "0xalice",
+        None,
+        0,
+    );
     let tx = prove(&wit, public).unwrap();
     let r = w.pool.transact(&tx, "0xalice", NOW).unwrap();
     assert_eq!(r.paid, vec![("0xalice".to_string(), 400 * USD)]);
@@ -158,9 +252,24 @@ fn view_key_audit() {
         .audit(
             &vk,
             &[
-                NoteOpening { position: 0, value: 400 * USD, label: 1, rho: [101, 102] },
-                NoteOpening { position: r.positions[1], value: change.value, label: 1, rho: change.rho },
-                NoteOpening { position: r.positions[1], value: change.value + 1, label: 1, rho: change.rho },
+                NoteOpening {
+                    position: 0,
+                    value: 400 * USD,
+                    label: 1,
+                    rho: [101, 102],
+                },
+                NoteOpening {
+                    position: r.positions[1],
+                    value: change.value,
+                    label: 1,
+                    rho: change.rho,
+                },
+                NoteOpening {
+                    position: r.positions[1],
+                    value: change.value + 1,
+                    label: 1,
+                    rho: change.rho,
+                },
             ],
         )
         .unwrap();
@@ -170,7 +279,15 @@ fn view_key_audit() {
     // Alice's view key says nothing about Bob's note
     let rows = w
         .pool
-        .audit(&vk, &[NoteOpening { position: r.positions[0], value: bob_note.value, label: 1, rho: bob_note.rho }])
+        .audit(
+            &vk,
+            &[NoteOpening {
+                position: r.positions[0],
+                value: bob_note.value,
+                label: 1,
+                rho: bob_note.rho,
+            }],
+        )
         .unwrap();
     assert!(!rows[0].in_pool);
     let _ = hex_of(&bob_note.commitment());
@@ -182,10 +299,23 @@ fn cheat(w: &World, mutate: impl FnOnce(&mut Witness)) -> Transaction {
     let label = w.alice_note.label;
     let (ap, apath) = w.asp.proof(label).unwrap();
     let mut wit = Witness {
-        inputs: [real_input(&w.pool, w.alice, w.alice_note).unwrap(), dummy_input(20, [5, 6], label)],
+        inputs: [
+            real_input(&w.pool, w.alice, w.alice_note).unwrap(),
+            dummy_input(20, [5, 6], label),
+        ],
         outputs: [
-            Note { owner: w.bob.parts().owner, value: 400 * USD, label, rho: [1, 1] },
-            Note { owner: w.alice.parts().owner, value: 0, label, rho: [2, 2] },
+            Note {
+                owner: w.bob.parts().owner,
+                value: 400 * USD,
+                label,
+                rho: [1, 1],
+            },
+            Note {
+                owner: w.alice.parts().owner,
+                value: 0,
+                label,
+                rho: [2, 2],
+            },
         ],
         label,
         asp_position: ap,

@@ -13,7 +13,9 @@ use winter_prover::{
 };
 
 use crate::air::*;
-use crate::hash::{Digest, Note, SpendingKey, STATE, TAG_KEY, TAG_LABEL, TAG_NF, TAG_NODE, TAG_NOTE};
+use crate::hash::{
+    Digest, Note, SpendingKey, STATE, TAG_KEY, TAG_LABEL, TAG_NF, TAG_NODE, TAG_NOTE,
+};
 
 pub type Hasher = Blake3_256<Felt>;
 
@@ -63,7 +65,12 @@ pub fn build_trace(w: &Witness, pi: &TransactInputs) -> TraceTable<Felt> {
             Kind::Key(i) => {
                 let inp = &w.inputs[i];
                 let nk = inp.sk.parts().nk;
-                seg = (nk, fe(inp.note.value), [fe(inp.note.rho[0]), fe(inp.note.rho[1])], fe(inp.real as u64));
+                seg = (
+                    nk,
+                    fe(inp.note.value),
+                    [fe(inp.note.rho[0]), fe(inp.note.rho[1])],
+                    fe(inp.real as u64),
+                );
                 idx = 0;
                 state[0] = fe(TAG_KEY);
                 for k in 0..4 {
@@ -92,7 +99,11 @@ pub fn build_trace(w: &Witness, pi: &TransactInputs) -> TraceTable<Felt> {
                     idx += bit << l;
                 }
                 state[0] = fe(TAG_NODE);
-                let (lft, rgt) = if bit == 1 { (sib, digest) } else { (digest, sib) };
+                let (lft, rgt) = if bit == 1 {
+                    (sib, digest)
+                } else {
+                    (digest, sib)
+                };
                 state[4..8].copy_from_slice(&lft);
                 state[8..12].copy_from_slice(&rgt);
             }
@@ -105,7 +116,12 @@ pub fn build_trace(w: &Witness, pi: &TransactInputs) -> TraceTable<Felt> {
             }
             Kind::Out(j) => {
                 let note = &w.outputs[j];
-                seg = ([z; 4], fe(note.value), [fe(note.rho[0]), fe(note.rho[1])], Felt::ONE);
+                seg = (
+                    [z; 4],
+                    fe(note.value),
+                    [fe(note.rho[0]), fe(note.rho[1])],
+                    Felt::ONE,
+                );
                 idx = 0;
                 bal -= fe(note.value);
                 state[0] = fe(TAG_NOTE);
@@ -249,8 +265,18 @@ mod tests {
         let sk = SpendingKey::from_seed(b"alice");
         let owner = sk.parts().owner;
         let label = 7;
-        let n0 = Note { owner, value: 300, label, rho: [11, 12] };
-        let n1 = Note { owner, value: 200, label, rho: [13, 14] };
+        let n0 = Note {
+            owner,
+            value: 300,
+            label,
+            rho: [11, 12],
+        };
+        let n1 = Note {
+            owner,
+            value: 200,
+            label,
+            rho: [13, 14],
+        };
         let mut t = MerkleTree::new(D);
         t.append(label_leaf(99)).unwrap();
         let p0 = t.append(n0.commitment()).unwrap();
@@ -261,12 +287,34 @@ mod tests {
         let bob = SpendingKey::from_seed(b"bob").parts().owner;
         let w = Witness {
             inputs: [
-                InputWitness { sk, note: n0, position: p0, path: t.path(p0), real: true },
-                InputWitness { sk, note: n1, position: p1, path: t.path(p1), real: true },
+                InputWitness {
+                    sk,
+                    note: n0,
+                    position: p0,
+                    path: t.path(p0),
+                    real: true,
+                },
+                InputWitness {
+                    sk,
+                    note: n1,
+                    position: p1,
+                    path: t.path(p1),
+                    real: true,
+                },
             ],
             outputs: [
-                Note { owner: bob, value: 350, label, rho: [21, 22] },
-                Note { owner, value: 100, label, rho: [23, 24] },
+                Note {
+                    owner: bob,
+                    value: 350,
+                    label,
+                    rho: [21, 22],
+                },
+                Note {
+                    owner,
+                    value: 100,
+                    label,
+                    rho: [23, 24],
+                },
             ],
             label,
             asp_position: ap,
@@ -291,7 +339,11 @@ mod tests {
 
     fn violations(trace: &TraceTable<Felt>, pi: &TransactInputs) -> usize {
         let n = trace.length();
-        let air = TransactAir::new(TraceInfo::new(WIDTH, n), pi.clone(), crate::proof::proof_options());
+        let air = TransactAir::new(
+            TraceInfo::new(WIDTH, n),
+            pi.clone(),
+            crate::proof::proof_options(),
+        );
         let periodic = periodic_columns(pi);
         let row = |i: usize| (0..WIDTH).map(|c| trace.get(c, i)).collect::<Vec<Felt>>();
         let mut res = vec![Felt::ZERO; NUM_CONSTRAINTS];
@@ -346,7 +398,10 @@ mod tests {
                     let mut m = t.clone();
                     let v = m.get(col, row);
                     m.set(col, row, v + Felt::ONE);
-                    assert!(violations(&m, &pi) > 0, "cycle {cy} ({kind:?}) row {r} col {col} is unconstrained");
+                    assert!(
+                        violations(&m, &pi) > 0,
+                        "cycle {cy} ({kind:?}) row {r} col {col} is unconstrained"
+                    );
                 }
             }
         }

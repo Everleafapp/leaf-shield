@@ -39,7 +39,10 @@ fn digest(s: &[Felt; STATE]) -> Digest {
 }
 
 pub fn hash_node(l: &Digest, r: &Digest) -> Digest {
-    digest(&permute(TAG_NODE, [l[0], l[1], l[2], l[3], r[0], r[1], r[2], r[3]]))
+    digest(&permute(
+        TAG_NODE,
+        [l[0], l[1], l[2], l[3], r[0], r[1], r[2], r[3]],
+    ))
 }
 
 pub fn label_leaf(label: u64) -> Digest {
@@ -48,7 +51,12 @@ pub fn label_leaf(label: u64) -> Digest {
 }
 
 pub fn felts(w: [u64; 4]) -> Digest {
-    [Felt::new(w[0]), Felt::new(w[1]), Felt::new(w[2]), Felt::new(w[3])]
+    [
+        Felt::new(w[0]),
+        Felt::new(w[1]),
+        Felt::new(w[2]),
+        Felt::new(w[3]),
+    ]
 }
 
 pub fn words(d: &Digest) -> [u64; 4] {
@@ -119,11 +127,17 @@ impl SpendingKey {
                 z,
             ],
         );
-        KeyParts { owner: [s[4], s[5], s[6], s[7]], nk: [s[8], s[9], s[10], s[11]] }
+        KeyParts {
+            owner: [s[4], s[5], s[6], s[7]],
+            nk: [s[8], s[9], s[10], s[11]],
+        }
     }
     pub fn view_key(&self) -> ViewKey {
         let p = self.parts();
-        ViewKey { owner: hex_of(&p.owner), nk: hex_of(&p.nk) }
+        ViewKey {
+            owner: hex_of(&p.owner),
+            nk: hex_of(&p.nk),
+        }
     }
 }
 
@@ -204,7 +218,12 @@ mod tests {
         let sk = SpendingKey::from_seed(b"a");
         let p = sk.parts();
         assert_ne!(p.owner, p.nk);
-        let n = Note { owner: p.owner, value: 5, label: 1, rho: [1, 2] };
+        let n = Note {
+            owner: p.owner,
+            value: 5,
+            label: 1,
+            rho: [1, 2],
+        };
         assert_ne!(n.commitment(), n.nullifier(&p.nk, 0));
         assert_ne!(n.nullifier(&p.nk, 0), n.nullifier(&p.nk, 1));
         assert_eq!(parse_hex(&hex_of(&p.owner)).unwrap(), p.owner);

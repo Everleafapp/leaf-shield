@@ -21,7 +21,16 @@ pub const MIN_SECURITY_BITS: u32 = 100;
 pub const NUM_QUERIES: usize = 64;
 
 pub fn proof_options() -> ProofOptions {
-    ProofOptions::new(NUM_QUERIES, 8, 16, FieldExtension::Cubic, 8, 31, BatchingMethod::Linear, BatchingMethod::Linear)
+    ProofOptions::new(
+        NUM_QUERIES,
+        8,
+        16,
+        FieldExtension::Cubic,
+        8,
+        31,
+        BatchingMethod::Linear,
+        BatchingMethod::Linear,
+    )
 }
 
 /// Proven and conjectured security of a proof, in bits.
@@ -81,8 +90,14 @@ impl TxPublic {
             label_pub: self.label,
             root: parse_hex(&self.root)?,
             asp_root: parse_hex(&self.asp_root)?,
-            nullifiers: [parse_hex(&self.nullifiers[0])?, parse_hex(&self.nullifiers[1])?],
-            commitments: [parse_hex(&self.commitments[0])?, parse_hex(&self.commitments[1])?],
+            nullifiers: [
+                parse_hex(&self.nullifiers[0])?,
+                parse_hex(&self.nullifiers[1])?,
+            ],
+            commitments: [
+                parse_hex(&self.commitments[0])?,
+                parse_hex(&self.commitments[1])?,
+            ],
             pub_out: self.pub_out,
         })
     }
@@ -96,14 +111,20 @@ pub fn prove(w: &Witness, mut public: TxPublic) -> Result<Transaction, String> {
         let parts = inp.sk.parts();
         if inp.real {
             if inp.note.owner != parts.owner {
-                return Err(format!("input {i}: the spending key does not own this note"));
+                return Err(format!(
+                    "input {i}: the spending key does not own this note"
+                ));
             }
             if inp.note.label != w.label {
-                return Err(format!("input {i}: label differs from the transaction's label"));
+                return Err(format!(
+                    "input {i}: label differs from the transaction's label"
+                ));
             }
             let root = crate::tree::root_from_path(inp.note.commitment(), inp.position, &inp.path);
             if hex_of(&root) != public.root {
-                return Err(format!("input {i}: note is not in the tree with the stated root"));
+                return Err(format!(
+                    "input {i}: note is not in the tree with the stated root"
+                ));
             }
         } else if inp.note.value != 0 {
             return Err(format!("input {i}: a dummy input must have value 0"));
@@ -111,11 +132,18 @@ pub fn prove(w: &Witness, mut public: TxPublic) -> Result<Transaction, String> {
     }
     for (j, o) in w.outputs.iter().enumerate() {
         if o.label != w.label {
-            return Err(format!("output {j}: label differs from the transaction's label"));
+            return Err(format!(
+                "output {j}: label differs from the transaction's label"
+            ));
         }
     }
     let max = 1u64 << crate::air::VALUE_BITS;
-    let vals = [ins[0].note.value, ins[1].note.value, w.outputs[0].value, w.outputs[1].value];
+    let vals = [
+        ins[0].note.value,
+        ins[1].note.value,
+        w.outputs[0].value,
+        w.outputs[1].value,
+    ];
     if vals.iter().any(|v| *v >= max) {
         return Err("a note value is not below 2^49".into());
     }
@@ -150,7 +178,11 @@ pub fn prove_unchecked(w: &Witness, public: &mut TxPublic) -> Result<Transaction
         .prove(trace)
         .map_err(|e| format!("prover error: {e}"))?;
     let bytes = proof.to_bytes();
-    Ok(Transaction { public: public.clone(), proof_bytes: bytes.len(), proof: B64.encode(&bytes) })
+    Ok(Transaction {
+        public: public.clone(),
+        proof_bytes: bytes.len(),
+        proof: B64.encode(&bytes),
+    })
 }
 
 /// Verifies the STARK of a transaction against its public part. Returns the proven security in
@@ -162,7 +194,9 @@ pub fn verify(tx: &Transaction) -> Result<u32, String> {
 
 /// Like `verify`, returning both the proven and the conjectured figure.
 pub fn verify_bits(tx: &Transaction) -> Result<SecurityBits, String> {
-    let bytes = B64.decode(tx.proof.trim()).map_err(|_| "proof is not base64")?;
+    let bytes = B64
+        .decode(tx.proof.trim())
+        .map_err(|_| "proof is not base64")?;
     let proof = Proof::from_bytes(&bytes).map_err(|e| format!("malformed proof: {e}"))?;
     let p = &tx.public;
     if p.depth == 0 || p.depth > 32 || p.asp_depth == 0 || p.asp_depth > 32 || p.mode > 1 {
@@ -180,11 +214,16 @@ pub fn verify_bits(tx: &Transaction) -> Result<SecurityBits, String> {
         conjectured: proof.conjectured_security::<Hasher>().bits(),
     };
     if bits.proven < MIN_SECURITY_BITS {
-        return Err(format!("proof has {} bits of proven security, below {MIN_SECURITY_BITS}", bits.proven));
+        return Err(format!(
+            "proof has {} bits of proven security, below {MIN_SECURITY_BITS}",
+            bits.proven
+        ));
     }
     let pi = p.inputs()?;
     let min = AcceptableOptions::MinProvenSecurity(MIN_SECURITY_BITS);
-    winter_verifier::verify::<TransactAir, Hasher, DefaultRandomCoin<Hasher>, MerkleTree<Hasher>>(proof, pi, &min)
-        .map_err(|e| format!("STARK verification failed: {e}"))?;
+    winter_verifier::verify::<TransactAir, Hasher, DefaultRandomCoin<Hasher>, MerkleTree<Hasher>>(
+        proof, pi, &min,
+    )
+    .map_err(|e| format!("STARK verification failed: {e}"))?;
     Ok(bits)
 }

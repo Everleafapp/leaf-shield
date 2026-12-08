@@ -61,9 +61,23 @@ pub struct Deposit {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
-    Deposit { label: u64, position: u64, commitment: String, value: u64, depositor: String },
-    AspRoot { root: String },
-    Transact { nullifiers: [String; 2], positions: [u64; 2], pub_out: u64, recipient: String, mode: u64 },
+    Deposit {
+        label: u64,
+        position: u64,
+        commitment: String,
+        value: u64,
+        depositor: String,
+    },
+    AspRoot {
+        root: String,
+    },
+    Transact {
+        nullifiers: [String; 2],
+        positions: [u64; 2],
+        pub_out: u64,
+        recipient: String,
+        mode: u64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,7 +163,10 @@ impl Pool {
             return Err("deposit must be positive".into());
         }
         if value > self.cfg.max_deposit {
-            return Err(format!("deposit above the per-deposit cap of {}", self.cfg.max_deposit));
+            return Err(format!(
+                "deposit above the per-deposit cap of {}",
+                self.cfg.max_deposit
+            ));
         }
         if rho.iter().any(|r| *r >= crate::hash::P) {
             return Err("rho is not a field element".into());
@@ -161,12 +178,25 @@ impl Pool {
             return Err("deposit above the per-day cap for this depositor".into());
         }
         let label = self.deposits.len() as u64 + 1;
-        let cm = Note { owner, value, label, rho }.commitment();
+        let cm = Note {
+            owner,
+            value,
+            label,
+            rho,
+        }
+        .commitment();
         let position = self.notes.append(cm)?;
         self.push_root();
         self.deposited.insert(key, today + value);
         self.held += value;
-        let d = Deposit { label, depositor: depositor.into(), value, commitment: cm, position, day };
+        let d = Deposit {
+            label,
+            depositor: depositor.into(),
+            value,
+            commitment: cm,
+            position,
+            day,
+        };
         self.deposits.push(d.clone());
         self.events.push(Event::Deposit {
             label,
@@ -187,13 +217,20 @@ impl Pool {
         while self.asp_roots.len() > self.cfg.root_history {
             self.asp_roots.pop_front();
         }
-        self.events.push(Event::AspRoot { root: hex_of(&root) });
+        self.events.push(Event::AspRoot {
+            root: hex_of(&root),
+        });
         Ok(())
     }
 
     /// Applies a transaction sent by `caller` at time `now`. Checks every pool rule, then the
     /// STARK, then updates the state. On any error nothing changes.
-    pub fn transact(&mut self, tx: &Transaction, caller: &str, now: u64) -> Result<Receipt, String> {
+    pub fn transact(
+        &mut self,
+        tx: &Transaction,
+        caller: &str,
+        now: u64,
+    ) -> Result<Receipt, String> {
         let p = &tx.public;
         if p.pool != self.cfg.id || p.depth != self.cfg.depth || p.asp_depth != self.cfg.asp_depth {
             return Err("transaction is for another pool".into());
@@ -217,7 +254,9 @@ impl Pool {
                     .get((p.label as usize).wrapping_sub(1))
                     .ok_or("ragequit: unknown deposit label")?;
                 if p.recipient != d.depositor || p.fee != 0 || p.relayer.is_some() {
-                    return Err("ragequit pays only the original depositor, without fee or relayer".into());
+                    return Err(
+                        "ragequit pays only the original depositor, without fee or relayer".into(),
+                    );
                 }
             }
             _ => return Err("unknown mode".into()),
@@ -276,7 +315,10 @@ impl Pool {
             recipient: p.recipient.clone(),
             mode: p.mode,
         });
-        Ok(Receipt { positions: [pos0, pos1], paid })
+        Ok(Receipt {
+            positions: [pos0, pos1],
+            paid,
+        })
     }
 
     /// What an auditor holding a view key learns from note openings the owner handed over:
@@ -287,10 +329,21 @@ impl Pool {
         Ok(openings
             .iter()
             .map(|o| {
-                let note = Note { owner, value: o.value, label: o.label, rho: o.rho };
+                let note = Note {
+                    owner,
+                    value: o.value,
+                    label: o.label,
+                    rho: o.rho,
+                };
                 let in_pool = self.notes.leaf(o.position) == Some(note.commitment());
                 let spent = self.is_spent(&note.nullifier(&nk, o.position));
-                AuditRow { position: o.position, value: o.value, label: o.label, in_pool, spent }
+                AuditRow {
+                    position: o.position,
+                    value: o.value,
+                    label: o.label,
+                    in_pool,
+                    spent,
+                }
             })
             .collect())
     }
@@ -304,7 +357,10 @@ pub struct AssociationSet {
 
 impl AssociationSet {
     pub fn new(depth: usize) -> AssociationSet {
-        AssociationSet { tree: MerkleTree::new(depth), labels: Vec::new() }
+        AssociationSet {
+            tree: MerkleTree::new(depth),
+            labels: Vec::new(),
+        }
     }
     pub fn approve(&mut self, label: u64) -> Result<(), String> {
         if self.labels.contains(&label) {
@@ -317,7 +373,12 @@ impl AssociationSet {
     /// Removes a label: the provider rebuilds the tree without it and publishes the new root.
     /// Notes descending from that deposit can then only leave by ragequit, to the depositor.
     pub fn remove(&mut self, label: u64) -> Result<(), String> {
-        let keep: Vec<u64> = self.labels.iter().copied().filter(|l| *l != label).collect();
+        let keep: Vec<u64> = self
+            .labels
+            .iter()
+            .copied()
+            .filter(|l| *l != label)
+            .collect();
         let mut fresh = AssociationSet::new(self.tree.depth());
         for l in keep {
             fresh.approve(l)?;

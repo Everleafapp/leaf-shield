@@ -129,10 +129,21 @@ impl ToElements<Felt> for TransactInputs {
             buf[..end - i * 7].copy_from_slice(&h[i * 7..end]);
             out.push(Felt::new(u64::from_le_bytes(buf)));
         }
-        for v in [self.depth as u64, self.asp_depth as u64, self.mode, self.label_pub, self.pub_out] {
+        for v in [
+            self.depth as u64,
+            self.asp_depth as u64,
+            self.mode,
+            self.label_pub,
+            self.pub_out,
+        ] {
             out.push(Felt::new(v));
         }
-        for d in [&self.root, &self.asp_root, &self.nullifiers[0], &self.nullifiers[1]] {
+        for d in [
+            &self.root,
+            &self.asp_root,
+            &self.nullifiers[0],
+            &self.nullifiers[1],
+        ] {
             out.extend_from_slice(d);
         }
         for d in &self.commitments {
@@ -226,7 +237,10 @@ impl Air for TransactAir {
             d.push(deg(1, &[n]));
         }
         assert_eq!(d.len(), NUM_CONSTRAINTS);
-        TransactAir { context: AirContext::new(trace_info, d, 3, options), pi }
+        TransactAir {
+            context: AirContext::new(trace_info, d, 3, options),
+            pi,
+        }
     }
 
     fn context(&self) -> &AirContext<Felt> {
@@ -289,7 +303,9 @@ impl Air for TransactAir {
                 5..=7 => fnf * (c[k] - c[COL_NK + k - 4]) + fl * c[k],
                 8 => fk * c[8] + fo * (c[8] - c[COL_VAL]) + fnf * (c[8] - c[COL_RHO]) + fl * c[8],
                 9 => fk * c[9] + fo * (c[9] - c[COL_L]) + fnf * (c[9] - c[COL_RHO + 1]) + fl * c[9],
-                10 => fk * c[10] + fo * (c[10] - c[COL_RHO]) + fnf * (c[10] - c[COL_IDX]) + fl * c[10],
+                10 => {
+                    fk * c[10] + fo * (c[10] - c[COL_RHO]) + fnf * (c[10] - c[COL_IDX]) + fl * c[10]
+                }
                 _ => fk * c[11] + fo * (c[11] - c[COL_RHO + 1]) + fnf * c[11] + fl * c[11],
             };
             i += 1;
@@ -338,8 +354,8 @@ impl Air for TransactAir {
 
         // ---- digest checks: root (real inputs), nullifiers, output commitments, asp root ----
         for k in 0..4 {
-            result[i] = p[P_CHK] * x[4 + k] - p[P_EXP + k]
-                + real * (p[P_CHKR] * x[4 + k] - p[P_EXPR + k]);
+            result[i] =
+                p[P_CHK] * x[4 + k] - p[P_EXP + k] + real * (p[P_CHKR] * x[4 + k] - p[P_EXPR + k]);
             i += 1;
         }
 
@@ -386,20 +402,32 @@ pub fn periodic_columns(pi: &TransactInputs) -> Vec<Vec<Felt>> {
     let n = sch.len() * CYCLE;
     let mut cols = Vec::with_capacity(NUM_PERIODIC);
     for k in 0..STATE {
-        cols.push((0..CYCLE).map(|r| if r < ROUNDS { Rp64_256::ARK1[r][k] } else { z }).collect());
+        cols.push(
+            (0..CYCLE)
+                .map(|r| if r < ROUNDS { Rp64_256::ARK1[r][k] } else { z })
+                .collect(),
+        );
     }
     for k in 0..STATE {
-        cols.push((0..CYCLE).map(|r| if r < ROUNDS { Rp64_256::ARK2[r][k] } else { z }).collect());
+        cols.push(
+            (0..CYCLE)
+                .map(|r| if r < ROUNDS { Rp64_256::ARK2[r][k] } else { z })
+                .collect(),
+        );
     }
     let kind = |row: usize| sch[row / CYCLE];
     let next_kind = |row: usize| sch.get(row / CYCLE + 1).copied().unwrap_or(Kind::Pad);
     let on = |g: &dyn Fn(usize, usize) -> bool| -> Vec<Felt> {
-        (0..n).map(|row| if g(row, row % CYCLE) { o } else { z }).collect()
+        (0..n)
+            .map(|row| if g(row, row % CYCLE) { o } else { z })
+            .collect()
     };
     let last_in = |k: Kind| matches!(k, Kind::NodeIn(_, l) if l + 1 == pi.depth);
     let last_asp = |k: Kind| matches!(k, Kind::NodeAsp(l) if l + 1 == pi.asp_depth);
     cols.push(on(&|row, r| r < ROUNDS && kind(row) != Kind::Pad));
-    cols.push(on(&|row, r| r == 7 && matches!(next_kind(row), Kind::NodeIn(..) | Kind::NodeAsp(_))));
+    cols.push(on(&|row, r| {
+        r == 7 && matches!(next_kind(row), Kind::NodeIn(..) | Kind::NodeAsp(_))
+    }));
     cols.push(on(&|row, r| r == 7 && matches!(kind(row), Kind::Key(_))));
     cols.push(on(&|row, r| r == 0 && matches!(kind(row), Kind::Key(_))));
     cols.push(on(&|row, r| r == 0 && matches!(kind(row), Kind::Out(_))));
@@ -430,13 +458,35 @@ pub fn periodic_columns(pi: &TransactInputs) -> Vec<Vec<Felt>> {
         }
     };
     let exp: Vec<Option<(Digest, bool)>> = (0..n).map(expected).collect();
-    cols.push(exp.iter().map(|e| if matches!(e, Some((_, false))) { o } else { z }).collect());
-    cols.push(exp.iter().map(|e| if matches!(e, Some((_, true))) { o } else { z }).collect());
+    cols.push(
+        exp.iter()
+            .map(|e| if matches!(e, Some((_, false))) { o } else { z })
+            .collect(),
+    );
+    cols.push(
+        exp.iter()
+            .map(|e| if matches!(e, Some((_, true))) { o } else { z })
+            .collect(),
+    );
     for k in 0..4 {
-        cols.push(exp.iter().map(|e| match e { Some((d, false)) => d[k], _ => z }).collect());
+        cols.push(
+            exp.iter()
+                .map(|e| match e {
+                    Some((d, false)) => d[k],
+                    _ => z,
+                })
+                .collect(),
+        );
     }
     for k in 0..4 {
-        cols.push(exp.iter().map(|e| match e { Some((d, true)) => d[k], _ => z }).collect());
+        cols.push(
+            exp.iter()
+                .map(|e| match e {
+                    Some((d, true)) => d[k],
+                    _ => z,
+                })
+                .collect(),
+        );
     }
     let rc_cycle = |row: usize| matches!(kind(row), Kind::NoteIn(_) | Kind::Out(_));
     cols.push(on(&|row, r| r == 0 && rc_cycle(row)));

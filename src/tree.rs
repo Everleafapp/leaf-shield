@@ -21,7 +21,11 @@ impl MerkleTree {
         for l in 0..depth {
             zeros.push(hash_node(&zeros[l], &zeros[l]));
         }
-        MerkleTree { depth, levels: vec![Vec::new(); depth + 1], zeros }
+        MerkleTree {
+            depth,
+            levels: vec![Vec::new(); depth + 1],
+            zeros,
+        }
     }
 
     pub fn depth(&self) -> usize {
@@ -37,7 +41,10 @@ impl MerkleTree {
     }
 
     fn node(&self, level: usize, i: usize) -> Digest {
-        self.levels[level].get(i).copied().unwrap_or(self.zeros[level])
+        self.levels[level]
+            .get(i)
+            .copied()
+            .unwrap_or(self.zeros[level])
     }
 
     /// Appends a leaf; returns its position.
@@ -82,14 +89,21 @@ impl MerkleTree {
     }
 
     pub fn position_of(&self, leaf: &Digest) -> Option<u64> {
-        self.levels[0].iter().position(|l| l == leaf).map(|p| p as u64)
+        self.levels[0]
+            .iter()
+            .position(|l| l == leaf)
+            .map(|p| p as u64)
     }
 }
 
 pub fn root_from_path(leaf: Digest, pos: u64, path: &[Digest]) -> Digest {
     let mut cur = leaf;
     for (l, s) in path.iter().enumerate() {
-        cur = if (pos >> l) & 1 == 1 { hash_node(s, &cur) } else { hash_node(&cur, s) };
+        cur = if (pos >> l) & 1 == 1 {
+            hash_node(s, &cur)
+        } else {
+            hash_node(&cur, s)
+        };
     }
     cur
 }

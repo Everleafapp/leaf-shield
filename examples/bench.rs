@@ -16,7 +16,12 @@ fn main() {
         let sk = SpendingKey::from_seed(b"bench");
         let owner = sk.parts().owner;
         let label = 1;
-        let note = Note { owner, value: 400_000_000, label, rho: [1, 2] };
+        let note = Note {
+            owner,
+            value: 400_000_000,
+            label,
+            rho: [1, 2],
+        };
         let mut t = MerkleTree::new(d);
         for i in 0..5u64 {
             t.append(label_leaf(1000 + i)).unwrap();
@@ -26,12 +31,28 @@ fn main() {
         asp.append(label_leaf(label)).unwrap();
         let w = Witness {
             inputs: [
-                InputWitness { sk, note, position: pos, path: t.path(pos), real: true },
+                InputWitness {
+                    sk,
+                    note,
+                    position: pos,
+                    path: t.path(pos),
+                    real: true,
+                },
                 dummy_input(d, [3, 4], label),
             ],
             outputs: [
-                Note { owner, value: 300_000_000, label, rho: [5, 6] },
-                Note { owner, value: 50_000_000, label, rho: [7, 8] },
+                Note {
+                    owner,
+                    value: 300_000_000,
+                    label,
+                    rho: [5, 6],
+                },
+                Note {
+                    owner,
+                    value: 50_000_000,
+                    label,
+                    rho: [7, 8],
+                },
             ],
             label,
             asp_position: 0,
