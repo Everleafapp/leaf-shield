@@ -74,9 +74,9 @@ Intel Core i9-9980HK (8 cores, 16 threads), 64 GB RAM, macOS. Scarb 2.22.0, whos
 
 For comparison, the Winterfell proof of the same statement in this repository is 76 to 88 KB and takes well under a
 second to prove (README table). The card-float prototype in Everleafapp/stark-reserves (71,125 Cairo steps) took
-18.3 s and 16 GB on the same machine on 2026-12-07; this spend has about 9 times fewer steps and costs about the
-same, so the cost here is mostly the fixed overhead of proving the Cairo VM, not the statement. A proof for
-on-chain verification would go through a recursive or bootloader step; that was not measured.
+18.3 s and 16 GB on the same machine (its RESEARCH.md, one run); this spend has about 9 times fewer steps and costs
+about the same, so the cost here is mostly the fixed overhead of proving the Cairo VM, not the statement. A proof
+for on-chain verification would go through a recursive or bootloader step; that was not measured.
 
 **Security level.** stwo-cairo's README (rewritten 2026-05-13, read 2026-12-08) says its default parameters "target
 96 bits of conjectured soundness". That is a conjectured figure, below the 100 *proven* bits the Winterfell verifier
