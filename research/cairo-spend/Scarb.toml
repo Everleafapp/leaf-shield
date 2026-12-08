@@ -1,0 +1,21 @@
+[package]
+name = "cairo_spend"
+version = "0.1.0"
+edition = "2024_07"
+
+[cairo]
+enable-gas = false
+
+[dependencies]
+cairo_execute = "2.22.0"
+
+[dev-dependencies]
+cairo_test = "2.22.0"
+
+[[target.executable]]
+name = "spend"
+function = "cairo_spend::spend::main"
+
+[[target.executable]]
+name = "fixture"
+function = "cairo_spend::fixture::main"
