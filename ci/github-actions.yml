@@ -19,3 +19,20 @@ jobs:
         run: cargo test --release
       - name: Benchmark runs
         run: cargo run --release --example bench
+  cairo:
+    name: Cairo spend program (scarb test, execute, prove, verify)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/cairo-spend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: software-mansion/setup-scarb@v1
+        with:
+          scarb-version: "2.22.0"
+      - run: scarb test
+      - run: python3 gen-args.py 7 > args.json
+      - run: scarb execute --executable-name spend --arguments-file args.json --print-program-output
+      # proving took about 16 GB of memory on a laptop; a small runner may run out
+      - run: scarb prove --execute --executable-name spend --arguments-file args.json
+      - run: scarb verify --proof-file target/execute/cairo_spend/execution1/proof/proof.json
